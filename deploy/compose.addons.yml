@@ -1,0 +1,41 @@
+# Addon services beside the Mailu stack. Goes in /opt/mailu/addons/ (merged into
+# the same compose project by mailu-stack). Image tarball: /opt/mailu/addons/images/.
+services:
+  policyd:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.policyd"]
+    restart: unless-stopped
+    environment:
+      RELAY_DB: /data/relay.db
+    volumes:
+      - relay-data:/data
+  controld:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.controld"]
+    restart: unless-stopped
+    # MAILU_API_TOKEN, RELAY_IP, and RELAY_HOSTNAME live in the env_file (or RELAY_CONFIG).
+    env_file: /opt/mailu/secrets/controld.env
+    environment:
+      RELAY_DB: /data/relay.db
+      MAILU_URL: http://front
+      POLICYD_CHECK: policyd:10040
+      POSTFIX_EXEC: "docker exec -i mailu-smtp-1"
+    group_add: ["${DOCKER_GID:-985}"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - relay-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+  collector:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.collector"]
+    restart: unless-stopped
+    group_add: ["985"]
+    environment:
+      RELAY_DB: /data/relay.db
+      COLLECTOR_CONTAINERS: "mailu-smtp-1 mailu-antispam-1"
+    volumes:
+      - relay-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+volumes:
+  relay-data:

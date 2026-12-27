@@ -1,0 +1,1 @@
+10025/inet=10025 inet n - n - - smtpd -o smtpd_sasl_auth_enable=yes -o smtpd_discard_ehlo_keywords=pipelining,silent-discard -o smtpd_client_restrictions=\$check_ratelimit,reject_unlisted_sender,reject_authenticated_sender_login_mismatch,permit -o smtpd_reject_unlisted_recipient=no -o cleanup_service_name=outclean -o smtpd_end_of_data_restrictions=\$policy_check

@@ -1,0 +1,13 @@
+services:
+  tool:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: dev
+    user: "${DOCKER_UID}:${DOCKER_GID}"
+    working_dir: /app
+    volumes:
+      - ..:/app
+      - ruff-cache:/home/app/.cache
+volumes:
+  ruff-cache:

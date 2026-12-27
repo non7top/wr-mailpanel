@@ -1,0 +1,13 @@
+.claude/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+build/
+dist/
+docker/scratch/mailu.env
+docker/scratch/certs/
+dist/
+docker/scratch/relay.env

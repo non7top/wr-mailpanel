@@ -1,0 +1,98 @@
+# Disposable Mailu 2024.06.66 stack for local tests, minus webmail.
+x-mailu: &mailu
+  restart: "no"
+  env_file: mailu.env
+  dns:
+    - 192.168.204.254
+
+services:
+  redis:
+    image: redis:alpine
+    dns: [192.168.204.254]
+  resolver:
+    image: ghcr.io/mailu/unbound:2024.06.66
+    env_file: mailu.env
+    networks:
+      default:
+        ipv4_address: 192.168.204.254
+  front:
+    <<: *mailu
+    image: ghcr.io/mailu/nginx:2024.06.66
+    ports:
+      - "127.0.0.1:2525:25"
+      - "127.0.0.1:2465:465"
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./certs:/certs
+    depends_on: [resolver]
+  admin:
+    <<: *mailu
+    image: ghcr.io/mailu/admin:2024.06.66
+    volumes:
+      - admin-data:/data
+      - dkim:/dkim
+    depends_on: [redis, resolver]
+  imap:
+    <<: *mailu
+    image: ghcr.io/mailu/dovecot:2024.06.66
+    volumes:
+      - mail:/mail
+    depends_on: [front, resolver]
+  smtp:
+    <<: *mailu
+    image: ghcr.io/mailu/postfix:2024.06.66
+    volumes:
+      - ./overrides/postfix:/overrides:ro
+      - queue:/queue
+    depends_on: [front, resolver]
+  antispam:
+    <<: *mailu
+    image: ghcr.io/mailu/rspamd:2024.06.66
+    hostname: antispam
+    volumes:
+      - ./overrides/rspamd:/overrides:ro
+      - ../../relayd/rspamd/from_login.lua:/etc/rspamd/rspamd.local.lua:ro
+      - filter:/var/lib/rspamd
+    depends_on: [front, redis, resolver]
+  policyd:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.policyd"]
+    volumes:
+      - relay-data:/data
+  controld:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.controld"]
+    env_file: relay.env
+    group_add: ["${DOCKER_GID_HOST:-999}"]
+    ports:
+      - "127.0.0.1:18000:8000"
+    volumes:
+      - relay-data:/data
+      # queue commands run as docker exec into the smtp container through this socket
+      - /var/run/docker.sock:/var/run/docker.sock
+  collector:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.collector"]
+    environment:
+      RELAY_DB: /data/relay.db
+      COLLECTOR_CONTAINERS: "mailscratch-smtp-1 mailscratch-antispam-1"
+    group_add: ["${DOCKER_GID_HOST:-999}"]
+    volumes:
+      - relay-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 192.168.204.0/24
+volumes:
+  relay-data:
+  admin-data:
+  dkim:
+  mail:
+  queue:
+  filter:

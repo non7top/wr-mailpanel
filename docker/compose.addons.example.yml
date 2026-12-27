@@ -1,0 +1,46 @@
+# Reference for the Salt template: addon services beside the Mailu stack.
+# Join the Mailu network, share /data (SQLite), and read the journal for the collector.
+services:
+  policyd:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.policyd"]
+    restart: unless-stopped
+    environment:
+      RELAY_DB: /data/relay.db
+      POLICYD_HOST: 0.0.0.0
+      POLICYD_PORT: "10040"
+    volumes:
+      - relay-data:/data
+    networks: [default]
+  controld:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.controld"]
+    restart: unless-stopped
+    environment:
+      RELAY_DB: /data/relay.db
+      MAILU_URL: http://admin
+      MAILU_API_TOKEN_FILE: /run/secrets/mailu_api_token
+      RELAY_IP: 192.0.2.10
+      RELAY_HOSTNAME: mail.example.test
+      POLICYD_CHECK: policyd:10040
+      POSTFIX_EXEC: "docker exec -i mailu-smtp-1"   # queue commands run inside the smtp container
+    group_add: ["<docker gid on the node>"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - relay-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/mailu/secrets/mailu_api_token:/run/secrets/mailu_api_token:ro
+  collector:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.collector"]
+    restart: unless-stopped
+    group_add: ["<docker gid on the node>"]
+    environment:
+      RELAY_DB: /data/relay.db
+      COLLECTOR_CONTAINERS: "mailu-smtp-1 mailu-antispam-1"
+    volumes:
+      - relay-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+volumes:
+  relay-data:
