@@ -59,17 +59,31 @@ services:
     command: ["python", "-m", "relayd.policyd"]
     volumes:
       - relay-data:/data
+  postfix-queue-rpc:
+    image: mailscratch-postfix-queue-rpc
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM relayd:0.2.0
+        USER root
+        RUN pip install https://github.com/non7top/postfix-queue-rpc/archive/0fc8b935ad80796e41674c7a8a4832448f455667.tar.gz && mkdir -m 1777 /run/pqrpc
+        USER 10001:10001
+    command: ["postfix-queue-rpc", "--unix-socket", "/run/pqrpc/rpc.sock"]
+    environment:
+      POSTFIX_EXEC: "docker exec -i mailscratch-smtp-1"
+    group_add: ["${DOCKER_GID_HOST:-999}"]
+    volumes:
+      - queue-rpc:/run/pqrpc
+      - /var/run/docker.sock:/var/run/docker.sock
   controld:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.controld"]
     env_file: relay.env
-    group_add: ["${DOCKER_GID_HOST:-999}"]
     ports:
       - "127.0.0.1:18000:8000"
     volumes:
       - relay-data:/data
-      # queue commands run as docker exec into the smtp container through this socket
-      - /var/run/docker.sock:/var/run/docker.sock
+      - queue-rpc:/run/pqrpc
   collector:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.collector"]
@@ -91,6 +105,7 @@ networks:
         - subnet: 192.168.204.0/24
 volumes:
   relay-data:
+  queue-rpc:
   admin-data:
   dkim:
   mail:

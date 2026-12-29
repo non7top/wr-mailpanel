@@ -5,7 +5,7 @@ Addon services (`policyd`, `controld`, `collector`) and an Rspamd Lua rule runni
 ## Components
 
 - `relayd.policyd`: Postfix policy service (`:10040`) enforcing per-login rolling-hour caps (`HOLD cap`), active holds/suspensions (`HOLD hold`), and per-login queue limits (`450 4.7.1`). Fail-closed on Postfix (`451 4.3.5`).
-- `relayd.controld`: FastAPI control API (`/api/v1`) and minimal operator panel (`/panel`) managing sending domains, identities, passwords, holds, held-message release/delete via `postqueue`/`postsuper`, DNS checks, alerts, and `/messages/feed`. Writes Mailu state through Mailu's REST API only.
+- `relayd.controld`: FastAPI control API (`/api/v1`) and minimal operator panel (`/panel`) managing sending domains, identities, passwords, holds, held-message release/delete through [postfix-queue-rpc](https://github.com/non7top/postfix-queue-rpc), DNS checks, alerts, and `/messages/feed`. Writes Mailu state through Mailu's REST API only.
 - `relayd.collector`: Reads Postfix and Rspamd container logs incrementally with per-container cursors and writes body-free delivery records into SQLite WAL.
 - `relayd/rspamd/from_login.lua`: Rspamd prefilter rejecting authenticated submissions whose `From` header does not match `sasl_username`.
 
@@ -18,6 +18,7 @@ Settings can be provided via an optional TOML config file (`RELAY_CONFIG=/path/t
 - `MAILU_API_TOKEN` / `MAILU_API_TOKEN_FILE`: Mailu REST API token
 - `RELAY_IP`, `RELAY_HOSTNAME`: Public relay IP and hostname required by `GET /api/v1/domains/{domain}/dns`
 - `POLICYD_HOST`, `POLICYD_PORT`, `POLICYD_CHECK`: Policy daemon bind/healthcheck target (default `0.0.0.0:10040`, `policyd:10040`)
+- `POSTFIX_QUEUE_URL` (required by `controld`; `http://...` or `unix:///...`), `POSTFIX_QUEUE_TOKEN` / `POSTFIX_QUEUE_TOKEN_FILE`
 - `CAP_WINDOW`, `DEFAULT_CAP`, `DEFAULT_QUEUE_LIMIT`, `MESSAGE_RETENTION_DAYS`, `CALLER_HEADER`, `ALERT_WEBHOOK`
 
 See [deploy/compose.addons.yml](deploy/compose.addons.yml), [docker/compose.addons.example.yml](docker/compose.addons.example.yml), and [deploy/salt-fragments/README.md](deploy/salt-fragments/README.md) for deployment wiring.

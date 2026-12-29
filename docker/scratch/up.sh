@@ -12,7 +12,7 @@ if [ ! -s certs/cert.pem ]; then
     -keyout certs/key.pem -out certs/cert.pem 2>/dev/null
 fi
 if [ ! -s relay.env ]; then
-  printf 'MAILU_API_TOKEN=%s\nMAILU_URL=http://front\nRELAY_DB=/data/relay.db\nPOSTFIX_EXEC=docker exec -i mailscratch-smtp-1\nRELAY_IP=127.0.0.1\nRELAY_HOSTNAME=mail.scratch.test\nPOLICYD_CHECK=policyd:10040\n' \
+  printf 'MAILU_API_TOKEN=%s\nMAILU_URL=http://front\nRELAY_DB=/data/relay.db\nPOSTFIX_QUEUE_URL=unix:///run/pqrpc/rpc.sock\nRELAY_IP=127.0.0.1\nRELAY_HOSTNAME=mail.scratch.test\nPOLICYD_CHECK=policyd:10040\n' \
     "$(sed -n 's/^API_TOKEN=//p' mailu.env)" > relay.env
 fi
 export DOCKER_GID_HOST=$(stat -c %g /var/run/docker.sock)

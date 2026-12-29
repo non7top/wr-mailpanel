@@ -23,14 +23,15 @@ services:
       RELAY_IP: 192.0.2.10
       RELAY_HOSTNAME: mail.example.test
       POLICYD_CHECK: policyd:10040
-      POSTFIX_EXEC: "docker exec -i mailu-smtp-1"   # queue commands run inside the smtp container
-    group_add: ["<docker gid on the node>"]
+      POSTFIX_QUEUE_URL: unix:///run/postfix-queue-rpc/rpc.sock   # see deploy/postfix-queue-rpc.service
+      POSTFIX_QUEUE_TOKEN_FILE: /run/secrets/postfix_queue_token
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - relay-data:/data
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /run/postfix-queue-rpc:/run/postfix-queue-rpc
       - /opt/mailu/secrets/mailu_api_token:/run/secrets/mailu_api_token:ro
+      - /opt/mailu/secrets/postfix_queue_token:/run/secrets/postfix_queue_token:ro
   collector:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.collector"]

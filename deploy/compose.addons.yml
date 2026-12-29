@@ -13,19 +13,19 @@ services:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.controld"]
     restart: unless-stopped
-    # MAILU_API_TOKEN, RELAY_IP, and RELAY_HOSTNAME live in the env_file (or RELAY_CONFIG).
+    # MAILU_API_TOKEN, POSTFIX_QUEUE_TOKEN, RELAY_IP, and RELAY_HOSTNAME live in the env_file (or RELAY_CONFIG).
     env_file: /opt/mailu/secrets/controld.env
     environment:
       RELAY_DB: /data/relay.db
       MAILU_URL: http://front
       POLICYD_CHECK: policyd:10040
-      POSTFIX_EXEC: "docker exec -i mailu-smtp-1"
-    group_add: ["${DOCKER_GID:-985}"]
+      POSTFIX_QUEUE_URL: unix:///run/postfix-queue-rpc/rpc.sock
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - relay-data:/data
-      - /var/run/docker.sock:/var/run/docker.sock
+      # served by deploy/postfix-queue-rpc.service on the node
+      - /run/postfix-queue-rpc:/run/postfix-queue-rpc
   collector:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.collector"]
