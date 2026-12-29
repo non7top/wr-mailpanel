@@ -147,7 +147,10 @@ def test_suspend_holds_queued_mail_and_resume_is_recorded(env):
     assert env.queue.entries[0]["queue_name"] == "hold"
     assert not env.client.post("/api/v1/identities/a@x.test/suspend", json={}).json()["changed"]
     assert env.client.get("/api/v1/identities/a@x.test/status").json()["state"] == "paused"
-    assert env.client.post("/api/v1/identities/a@x.test/resume", json={}).json()["changed"]
+    assert env.client.post("/api/v1/identities/a@x.test/resume", json={}).status_code == 409
+    resumed = env.client.post("/api/v1/identities/a@x.test/resume?disposition=release", json={})
+    assert resumed.json() == {"changed": True, "messages": 1}
+    assert env.queue.entries[0]["queue_name"] == "active"
     kinds = [r[0] for r in env.conn.execute("SELECT kind FROM suspensions ORDER BY id")]
     assert kinds == ["suspend", "resume"]
 
@@ -164,6 +167,24 @@ def test_nothing_releases_mail_of_a_suspended_identity(env):
     assert env.queue.entries[0]["queue_name"] == "hold"
     assert env.client.delete("/api/v1/identities/a@x.test/hold?disposition=delete").json()["changed"] is True
     assert env.queue.entries == []
+
+
+def test_resume_leaves_mail_under_an_active_hold(env):
+    make_identity(env)
+    env.queue.add("Q1", "a@x.test")
+    env.client.put("/api/v1/identities/a@x.test/hold", json={})
+    env.client.post("/api/v1/identities/a@x.test/suspend", json={})
+    resumed = env.client.post("/api/v1/identities/a@x.test/resume?disposition=release", json={})
+    assert resumed.json() == {"changed": True, "messages": 0}
+    assert env.queue.entries[0]["queue_name"] == "hold"
+
+
+def test_resume_clears_mail_left_held_on_an_active_identity(env):
+    make_identity(env)
+    env.queue.add("Q1", "a@x.test", "hold")
+    assert env.client.post("/api/v1/identities/a@x.test/resume", json={}).json()["changed"] is False
+    resumed = env.client.post("/api/v1/identities/a@x.test/resume?disposition=delete", json={})
+    assert resumed.json() == {"changed": True, "messages": 1} and env.queue.entries == []
 
 
 def test_status_reports_counts_and_last_error(env):

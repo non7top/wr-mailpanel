@@ -27,7 +27,7 @@ Draft, 2026-10-22. One API for the inventory system and the operator panel; the 
 | `DELETE /identities/{login}?queued=release\|delete` | `identities:write` | Remove identity and mailbox; the caller says what happens to queued mail |
 | `PUT /identities/{login}/password` | `identities:write` | Set or reset the password; the old one stops working |
 | `GET /identities/{login}/status` | `identities:read` | Counts in the last hour and day against the cap, queue size against the limit, queued messages with age and last error, held count, effective state, last error (FR-014) |
-| `POST /identities/{login}/suspend`, `.../resume` | `identities:write` | Operator suspension with `reason`; recorded |
+| `POST /identities/{login}/suspend`, `.../resume?disposition=release\|delete` | `identities:write` | Operator suspension with `reason`; recorded. `resume` needs `disposition` when mail is held and no hold is active |
 | `PUT /identities/{login}/hold` | `holds:write` | Put on hold: `reason`, `indicator`, `indicator_value`. Repeat changes nothing (FR-023) |
 | `DELETE /identities/{login}/hold` | `holds:write` | Lift the hold; query `disposition`: `release` or `delete` for the held mail. Lifting with no hold returns `changed: false`. No call releases mail of a suspended identity (`409`) |
 | `GET /identities/{login}/held-messages` | `holds:read` | Held messages with score, reasons, recipients, size, age (FR-011) |

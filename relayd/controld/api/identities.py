@@ -197,13 +197,28 @@ def suspend(login: str, body: SuspendIn, conn=Depends(get_conn), d: Deps = Depen
 
 
 @router.post("/identities/{login}/resume")
-def resume(login: str, body: SuspendIn, conn=Depends(get_conn),
+def resume(login: str, body: SuspendIn,
+           disposition: str | None = Query(default=None, pattern="^(release|delete)$"),
+           conn=Depends(get_conn), d: Deps = Depends(deps),
            who: Caller = Depends(require("identities:write"))):
     row = _get_or_404(conn, login)
-    if row["state"] == "active":
+    suspended = row["state"] == "suspended"
+    held = queue_ids_for(d.queue, row["login"], only="hold")
+    # Mail under an active hold is decided when that hold is lifted.
+    if conn.execute("SELECT 1 FROM holds WHERE login = ? AND lifted_at IS NULL", (row["login"],)).fetchone():
+        held = []
+    if suspended and held and disposition is None:
+        raise HTTPException(409, f"{len(held)} held messages; pass disposition=release or delete")
+    if disposition is None:
+        held = []
+    if not suspended and not held:
         return {"changed": False}
-    conn.execute("UPDATE identities SET state = 'active', updated_at = ? WHERE login = ?", (now(), row["login"]))
-    conn.execute("INSERT INTO suspensions (login, kind, actor, reason, created_at) VALUES (?, 'resume', ?, ?, ?)",
-                 (row["login"], who.name, body.reason, now()))
-    audit.record(conn, who.name, "identity.resume", "identity", row["login"], detail={"reason": body.reason})
-    return {"changed": True}
+    if held:
+        (d.queue.release if disposition == "release" else d.queue.delete)(held)
+    if suspended:
+        conn.execute("UPDATE identities SET state = 'active', updated_at = ? WHERE login = ?", (now(), row["login"]))
+        conn.execute("INSERT INTO suspensions (login, kind, actor, reason, created_at) VALUES (?, 'resume', ?, ?, ?)",
+                     (row["login"], who.name, body.reason, now()))
+    audit.record(conn, who.name, "identity.resume", "identity", row["login"],
+                 detail={"reason": body.reason, "disposition": disposition, "messages": len(held)})
+    return {"changed": True, "messages": len(held)}
