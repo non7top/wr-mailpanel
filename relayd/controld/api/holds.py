@@ -35,6 +35,13 @@ def _identity(conn: sqlite3.Connection, login: str) -> sqlite3.Row:
     return row
 
 
+def _hold_waiting(d: Deps, login: str) -> list[str]:
+    held = set(queue_ids_for(d.queue, login, only="hold"))
+    waiting = [i for i in queue_ids_for(d.queue, login) if i not in held]
+    d.queue.hold(waiting)
+    return waiting
+
+
 def _refuse_if_suspended(row: sqlite3.Row | None) -> None:
     if row is not None and row["state"] == "suspended":
         raise HTTPException(409, "identity is suspended; resume it before releasing mail")
@@ -46,15 +53,15 @@ def put_hold(login: str, body: HoldIn, conn=Depends(get_conn), d: Deps = Depends
     row = _identity(conn, login)
     existing = _active_hold(conn, row["login"])
     if existing:
+        # An earlier call may have recorded the hold and then failed to hold the queue.
+        _hold_waiting(d, row["login"])
         return {"changed": False, "hold": _hold_json(existing)}
     conn.execute(
         "INSERT INTO holds (login, source, caller, reason, indicator, indicator_value, created_at)"
         " VALUES (?, 'caller', ?, ?, ?, ?, ?)",
         (row["login"], who.name, body.reason, body.indicator, body.indicator_value, now()),
     )
-    held_already = set(queue_ids_for(d.queue, row["login"], only="hold"))
-    waiting = [i for i in queue_ids_for(d.queue, row["login"]) if i not in held_already]
-    d.queue.hold(waiting)
+    waiting = _hold_waiting(d, row["login"])
     audit.record(conn, who.name, "hold.create", "identity", row["login"],
                  detail={"reason": body.reason, "indicator": body.indicator,
                          "value": body.indicator_value, "held_queued": len(waiting)})
