@@ -7,6 +7,7 @@ if [ ! -s mailu.env ]; then
   sed -e "s/__SECRET__/$(openssl rand -hex 16)/" -e "s/__TOKEN__/$(openssl rand -hex 24)/" \
       -e "s/__ADMINPW__/$(openssl rand -hex 12)/" mailu.env.template > mailu.env
 fi
+mkdir -p certs
 if [ ! -s certs/cert.pem ]; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=mail.scratch.test" \
     -keyout certs/key.pem -out certs/cert.pem 2>/dev/null
