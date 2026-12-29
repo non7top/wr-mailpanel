@@ -1,13 +1,14 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from relayd.common.settings import Settings
 from relayd.controld.alerts import push
 from relayd.controld.api import domains, holds, identities, info
 from relayd.controld.api.deps import Deps
-from relayd.controld.controller.queue import PostfixQueue
+from relayd.controld.controller.queue import QueueError, RemotePostfixQueue
 from relayd.controld.dnscheck import Resolver
 from relayd.controld.mailu import MailuClient
 
@@ -15,6 +16,11 @@ from relayd.controld.mailu import MailuClient
 def create_app(deps: Deps) -> FastAPI:
     app = FastAPI(title="Mail relay control API", version="1")
     app.state.deps = deps
+
+    @app.exception_handler(QueueError)
+    async def queue_failed(_request: Request, error: QueueError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={"detail": str(error)})
+
     for module in (identities, holds, domains, info):
         app.include_router(module.router, prefix="/api/v1")
         app.include_router(module.router, prefix="/panel/api/v1", include_in_schema=False)
@@ -23,15 +29,13 @@ def create_app(deps: Deps) -> FastAPI:
 
 
 def from_environment() -> FastAPI:
-    import os
-    import shlex
-
     settings = Settings.load()
-    prefix = shlex.split(os.environ.get("POSTFIX_EXEC", ""))
+    if not settings.postfix_queue_url:
+        raise RuntimeError("POSTFIX_QUEUE_URL must point at postfix-queue-rpc")
     push.start(settings)
     return create_app(Deps(
         settings=settings,
         mailu=MailuClient(settings.mailu_url, settings.mailu_token),
-        queue=PostfixQueue(prefix),
+        queue=RemotePostfixQueue(settings.postfix_queue_url, settings.postfix_queue_token),
         resolver=Resolver(),
     ))

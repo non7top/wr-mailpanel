@@ -38,6 +38,8 @@ _ENV_MAP: dict[str, tuple[str, Any, type]] = {
     "relay_ip": ("RELAY_IP", "", str),
     "relay_hostname": ("RELAY_HOSTNAME", "", str),
     "policyd_check": ("POLICYD_CHECK", "policyd:10040", str),
+    "postfix_queue_url": ("POSTFIX_QUEUE_URL", "", str),
+    "postfix_queue_token": ("POSTFIX_QUEUE_TOKEN", "", str),
 }
 
 
@@ -68,6 +70,8 @@ class Settings:
     relay_ip: str = field(default_factory=lambda: _resolve("relay_ip"))
     relay_hostname: str = field(default_factory=lambda: _resolve("relay_hostname"))
     policyd_check: str = field(default_factory=lambda: _resolve("policyd_check"))
+    postfix_queue_url: str = field(default_factory=lambda: _resolve("postfix_queue_url"))
+    postfix_queue_token: str = field(default_factory=lambda: _resolve("postfix_queue_token"))
 
     @classmethod
     def load(cls, config_path: str | Path | None = None) -> "Settings":

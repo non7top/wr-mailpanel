@@ -187,6 +187,7 @@ def suspend(login: str, body: SuspendIn, conn=Depends(get_conn), d: Deps = Depen
             who: Caller = Depends(require("identities:write"))):
     row = _get_or_404(conn, login)
     if row["state"] == "suspended":
+        d.queue.hold(queue_ids_for(d.queue, row["login"]))
         return {"changed": False}
     conn.execute("UPDATE identities SET state = 'suspended', updated_at = ? WHERE login = ?", (now(), row["login"]))
     conn.execute("INSERT INTO suspensions (login, kind, actor, reason, created_at) VALUES (?, 'suspend', ?, ?, ?)",

@@ -1,0 +1,25 @@
+# Queue RPC on the mail node. Needs uv and: useradd --system -G docker postfix-queue-rpc
+# /etc/postfix-queue-rpc.env holds POSTFIX_QUEUE_TOKEN (mode 0600, root).
+[Unit]
+Description=Postfix queue RPC for controld
+After=docker.service
+Requires=docker.service
+
+[Service]
+User=postfix-queue-rpc
+# controld's gid: only it may enter the socket directory
+Group=10001
+SupplementaryGroups=docker
+RuntimeDirectory=postfix-queue-rpc
+RuntimeDirectoryMode=0750
+# keeps the directory controld has mounted across restarts
+RuntimeDirectoryPreserve=yes
+CacheDirectory=postfix-queue-rpc
+Environment=UV_CACHE_DIR=/var/cache/postfix-queue-rpc
+EnvironmentFile=/etc/postfix-queue-rpc.env
+Environment="POSTFIX_EXEC=docker exec -i mailu-smtp-1"
+ExecStart=/usr/local/bin/uvx --from https://github.com/non7top/postfix-queue-rpc/archive/0fc8b935ad80796e41674c7a8a4832448f455667.tar.gz postfix-queue-rpc --unix-socket /run/postfix-queue-rpc/rpc.sock
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

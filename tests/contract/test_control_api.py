@@ -1,6 +1,7 @@
 import json
 
 from relayd.common.settings import Settings
+from relayd.controld.controller.queue import QueueError
 from relayd.controld.mailu import MailuError
 
 PASSWORD = "correct-horse-battery"
@@ -185,6 +186,22 @@ def test_resume_clears_mail_left_held_on_an_active_identity(env):
     assert env.client.post("/api/v1/identities/a@x.test/resume", json={}).json()["changed"] is False
     resumed = env.client.post("/api/v1/identities/a@x.test/resume?disposition=delete", json={})
     assert resumed.json() == {"changed": True, "messages": 1} and env.queue.entries == []
+
+
+def test_repeating_hold_or_suspend_holds_mail_left_behind_by_a_queue_failure(env):
+    make_identity(env)
+    for method, path, queue_id in (("PUT", "hold", "Q1"), ("POST", "suspend", "Q2")):
+        env.queue.add(queue_id, "a@x.test")
+        working = env.queue.hold
+
+        def fail(ids):
+            raise QueueError("rpc down")
+
+        env.queue.hold = fail
+        assert env.client.request(method, f"/api/v1/identities/a@x.test/{path}", json={}).status_code == 502
+        env.queue.hold = working
+        assert env.client.request(method, f"/api/v1/identities/a@x.test/{path}", json={}).status_code == 200
+        assert env.queue.entries[-1]["queue_name"] == "hold"
 
 
 def test_status_reports_counts_and_last_error(env):

@@ -1,6 +1,13 @@
-import json
-import subprocess
 from typing import Protocol
+
+import httpx
+
+# postfix-queue-rpc runs one postqueue per released message, so a request must stay short.
+BATCH = 100
+
+
+class QueueError(RuntimeError):
+    pass
 
 
 class QueueController(Protocol):
@@ -10,38 +17,39 @@ class QueueController(Protocol):
     def delete(self, queue_ids: list[str]) -> None: ...
 
 
-class PostfixQueue:
-    """Runs Postfix queue commands through a configurable prefix (for example a
-    fixed-command wrapper into the smtp container)."""
+class RemotePostfixQueue:
+    """Client of postfix-queue-rpc, over TCP (http://) or a Unix socket (unix:///path)."""
 
-    def __init__(self, exec_prefix: list[str]):
-        self._prefix = exec_prefix
+    def __init__(self, url: str, token: str = "", transport: httpx.BaseTransport | None = None):
+        if url.startswith("unix://"):
+            transport = transport or httpx.HTTPTransport(uds=url.removeprefix("unix://"))
+            url = "http://postfix-queue-rpc"
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self._http = httpx.Client(base_url=url, headers=headers, timeout=90, transport=transport)
 
-    def _run(self, argv: list[str], stdin: str | None = None) -> str:
-        done = subprocess.run(
-            self._prefix + argv, input=stdin, capture_output=True, text=True, timeout=60, check=True
-        )
-        return done.stdout
+    def _call(self, method: str, path: str, **kwargs):
+        try:
+            response = self._http.request(method, path, **kwargs)
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise QueueError(f"postfix-queue-rpc: {error}") from error
 
     def list_queue(self) -> list[dict]:
-        out = self._run(["postqueue", "-j"])
-        return [json.loads(line) for line in out.splitlines() if line.strip()]
+        return self._call("GET", "/v1/queue")
 
-    def _postsuper(self, flag: str, queue_ids: list[str]) -> None:
-        if queue_ids:
-            self._run(["postsuper", flag, "-"], stdin="\n".join(queue_ids) + "\n")
+    def _apply(self, action: str, queue_ids: list[str]) -> None:
+        for start in range(0, len(queue_ids), BATCH):
+            self._call("POST", f"/v1/queue/{action}", json={"queue_ids": queue_ids[start:start + BATCH]})
 
     def hold(self, queue_ids: list[str]) -> None:
-        self._postsuper("-h", queue_ids)
+        self._apply("hold", queue_ids)
 
     def release(self, queue_ids: list[str]) -> None:
-        # postsuper -H puts the mail in the deferred queue; without a nudge it waits for the next retry.
-        self._postsuper("-H", queue_ids)
-        for queue_id in queue_ids:
-            self._run(["postqueue", "-i", queue_id])
+        self._apply("release", queue_ids)
 
     def delete(self, queue_ids: list[str]) -> None:
-        self._postsuper("-d", queue_ids)
+        self._apply("delete", queue_ids)
 
 
 def queue_ids_for(queue: QueueController, login: str, only: str | None = None) -> list[str]:
