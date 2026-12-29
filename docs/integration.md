@@ -4,7 +4,7 @@ The full API contract is `docs/control-api.md` in this repository.
 
 ## What the server is
 
-- Mailu (Postfix, Dovecot, Rspamd, Roundcube) in Docker, plus `policyd` (per-login cap and queue limit, holds), `controld` (this API and the operator panel), and `collector` (delivery log).
+- Mailu (Postfix, Dovecot, Rspamd, Roundcube) in Docker, plus `policyd` (per-login cap and queue limit, holds), `controld` (this API and the operator panel), `collector` (delivery log), and `alerter` (webhook alerts).
 - Bitrix `webprostor.smtp` module: set Secure to `SSL`, not `TLS` (STARTTLS hangs against port 465).
 - Outgoing first. Submission for sites: `<relay-hostname>` port 465, implicit TLS (587 is not served), login and password per site.
 - Rules enforced by the relay: one login per site, and the login IS its one fixed From address (the envelope sender and the From header must equal it, otherwise the message is refused); at most 60 accepted messages per rolling hour per login by default (over that, the mail is accepted and paused, not refused); at most 1,000 queued messages per login (over that, a temporary refusal); mail over the cap or on hold waits in the queue until released or deleted.

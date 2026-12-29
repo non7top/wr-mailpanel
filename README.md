@@ -1,11 +1,12 @@
 # relayd (wr-mailpanel)
 
-Addon services (`policyd`, `controld`, `collector`) and an Rspamd Lua rule running beside Mailu (`2024.06.66`) to provide per-identity outgoing rate caps, queue limits, holds, audit logging, and delivery telemetry.
+Addon services (`policyd`, `controld`, `collector`, `alerter`) and an Rspamd Lua rule running beside Mailu (`2024.06.66`) to provide per-identity outgoing rate caps, queue limits, holds, audit logging, and delivery telemetry.
 
 ## Components
 
 - `relayd.policyd`: Postfix policy service (`:10040`) enforcing per-login rolling-hour caps (`HOLD cap`), active holds/suspensions (`HOLD hold`), and per-login queue limits (`450 4.7.1`). Fail-closed on Postfix (`451 4.3.5`).
 - `relayd.controld`: FastAPI control API (`/api/v1`) and minimal operator panel (`/panel`) managing sending domains, identities, passwords, holds, held-message release/delete through [postfix-queue-rpc](https://github.com/non7top/postfix-queue-rpc), DNS checks, alerts, and `/messages/feed`. Writes Mailu state through Mailu's REST API only.
+- `relayd.alerter`: Watches `policyd` (`policyd_down` alerts) and sends open alerts to `ALERT_WEBHOOK`.
 - `relayd.collector`: Reads Postfix and Rspamd container logs incrementally with per-container cursors and writes body-free delivery records into SQLite WAL.
 - `relayd/rspamd/from_login.lua`: Rspamd prefilter rejecting authenticated submissions whose `From` header does not match `sasl_username`.
 
