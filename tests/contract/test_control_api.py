@@ -152,6 +152,20 @@ def test_suspend_holds_queued_mail_and_resume_is_recorded(env):
     assert kinds == ["suspend", "resume"]
 
 
+def test_nothing_releases_mail_of_a_suspended_identity(env):
+    make_identity(env)
+    env.queue.add("Q1", "a@x.test")
+    env.client.put("/api/v1/identities/a@x.test/hold", json={})
+    env.client.post("/api/v1/identities/a@x.test/suspend", json={})
+    for method, path in (("DELETE", "/api/v1/identities/a@x.test/hold?disposition=release"),
+                         ("POST", "/api/v1/held-messages/Q1/release"),
+                         ("DELETE", "/api/v1/identities/a@x.test?queued=release")):
+        assert env.client.request(method, path).status_code == 409
+    assert env.queue.entries[0]["queue_name"] == "hold"
+    assert env.client.delete("/api/v1/identities/a@x.test/hold?disposition=delete").json()["changed"] is True
+    assert env.queue.entries == []
+
+
 def test_status_reports_counts_and_last_error(env):
     make_identity(env)
     env.conn.execute("INSERT INTO message_records (queue_id, login, received_at, status, last_dsn, last_reply)"

@@ -167,6 +167,8 @@ def delete_identity(
     ids = queue_ids_for(d.queue, row["login"])
     if ids and queued is None:
         raise HTTPException(409, f"{len(ids)} messages are queued; pass queued=release or queued=delete")
+    if ids and queued == "release" and row["state"] == "suspended":
+        raise HTTPException(409, "identity is suspended; resume it or pass queued=delete")
     if ids:
         (d.queue.release if queued == "release" else d.queue.delete)(ids)
     try:

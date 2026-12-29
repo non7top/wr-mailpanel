@@ -35,6 +35,11 @@ def _identity(conn: sqlite3.Connection, login: str) -> sqlite3.Row:
     return row
 
 
+def _refuse_if_suspended(row: sqlite3.Row | None) -> None:
+    if row is not None and row["state"] == "suspended":
+        raise HTTPException(409, "identity is suspended; resume it before releasing mail")
+
+
 @router.put("/identities/{login}/hold")
 def put_hold(login: str, body: HoldIn, conn=Depends(get_conn), d: Deps = Depends(deps),
              who: Caller = Depends(require("holds:write"))):
@@ -67,6 +72,8 @@ def lift_hold(login: str, disposition: str | None = Query(default=None, pattern=
     held_ids = queue_ids_for(d.queue, row["login"], only="hold")
     if held_ids and disposition is None:
         raise HTTPException(409, f"{len(held_ids)} held messages; pass disposition=release or delete")
+    if held_ids and disposition == "release":
+        _refuse_if_suspended(row)
     if held_ids:
         (d.queue.release if disposition == "release" else d.queue.delete)(held_ids)
     conn.execute("UPDATE holds SET lifted_at = ?, lifted_by = ?, disposition = ?"
@@ -107,6 +114,8 @@ def held_messages(login: str, conn=Depends(get_conn), d: Deps = Depends(deps),
 def _act_on_held(queue_id: str, action: str, conn, d: Deps, who: Caller) -> dict:
     for entry in d.queue.list_queue():
         if entry["queue_id"] == queue_id and entry.get("queue_name") == "hold":
+            if action == "release":
+                _refuse_if_suspended(identity_row(conn, entry.get("sender", "")))
             (d.queue.release if action == "release" else d.queue.delete)([queue_id])
             audit.record(conn, who.name, f"held.{action}", "message", queue_id,
                          detail={"login": entry.get("sender", "")})
