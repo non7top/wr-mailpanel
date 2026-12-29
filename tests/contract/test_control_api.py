@@ -227,6 +227,16 @@ def test_delete_domain_removes_it_from_mailu_and_refuses_while_identities_use_it
     assert env.client.delete("/api/v1/domains/x.test").json()["changed"] is False
 
 
+def test_delete_domain_leaves_domains_it_did_not_create(env):
+    env.mailu.domains["primary.test"] = []
+    assert env.client.delete("/api/v1/domains/primary.test").json() == {"changed": False}
+    assert "primary.test" in env.mailu.domains
+    make_domain(env, "primary.test")
+    assert env.client.delete("/api/v1/domains/primary.test").json() == {"changed": True}
+    assert "primary.test" in env.mailu.domains
+    assert env.client.get("/api/v1/domains").json() == []
+
+
 def insert_record(env, qid, received_at, **extra):
     columns = {"queue_id": qid, "login": "a@x.test", "received_at": received_at, **extra}
     env.conn.execute(f"INSERT INTO message_records ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})",

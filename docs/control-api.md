@@ -33,7 +33,7 @@ Draft, 2026-10-22. One API for the inventory system and the operator panel; the 
 | `GET /identities/{login}/held-messages` | `holds:read` | Held messages with score, reasons, recipients, size, age (FR-011) |
 | `POST /held-messages/{queue_id}/release`, `.../delete` | `holds:write` | Act on one held message |
 | `GET /mailboxes`, `POST /mailboxes`, `PATCH`, `DELETE`, `PUT .../password` | `mailboxes:read`, `mailboxes:write` | Non-sending mailboxes for webmail users |
-| `GET /domains`, `POST /domains`, `DELETE /domains/{domain}` | `domains:read`, `domains:write` | Sending domains; creation makes the DKIM key through Mailu |
+| `GET /domains`, `POST /domains`, `DELETE /domains/{domain}` | `domains:read`, `domains:write` | Sending domains; creation makes the DKIM key through Mailu. `DELETE` removes the domain from Mailu only if this API created it, otherwise it is only unregistered |
 | `GET /domains/{domain}/dns` | `domains:read` | Records to publish and each one's check against public DNS (FR-015) |
 | `GET /messages?login=&since=&status=` | `messages:read` | Delivery log: message records, no bodies (FR-017) |
 | `GET /alerts`, `POST /alerts/{id}/ack` | `alerts:read`, `alerts:write` | Open and acknowledged alerts |
