@@ -84,6 +84,11 @@ services:
     volumes:
       - relay-data:/data
       - queue-rpc:/run/pqrpc
+  alerter:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.alerter"]
+    volumes:
+      - relay-data:/data
   collector:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.collector"]

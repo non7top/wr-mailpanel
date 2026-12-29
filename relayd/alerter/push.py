@@ -1,7 +1,6 @@
 import logging
 import socket
 import sqlite3
-import threading
 import time
 
 import httpx
@@ -62,9 +61,3 @@ def run(settings: Settings, interval: float = 30.0) -> None:
         except Exception:
             log.exception("alert loop failed")
         time.sleep(interval)
-
-
-def start(settings: Settings) -> threading.Thread:
-    thread = threading.Thread(target=run, args=(settings,), daemon=True)
-    thread.start()
-    return thread

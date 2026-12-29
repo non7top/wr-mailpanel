@@ -26,6 +26,17 @@ services:
       - relay-data:/data
       # served by deploy/postfix-queue-rpc.service on the node
       - /run/postfix-queue-rpc:/run/postfix-queue-rpc
+  alerter:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.alerter"]
+    restart: unless-stopped
+    # ALERT_WEBHOOK lives here; the file must exist, it may be empty.
+    env_file: /opt/mailu/secrets/alerter.env
+    environment:
+      RELAY_DB: /data/relay.db
+      POLICYD_CHECK: policyd:10040
+    volumes:
+      - relay-data:/data
   collector:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.collector"]

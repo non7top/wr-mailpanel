@@ -5,7 +5,6 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from relayd.common.settings import Settings
-from relayd.controld.alerts import push
 from relayd.controld.api import domains, holds, identities, info
 from relayd.controld.api.deps import Deps
 from relayd.controld.controller.queue import QueueError, RemotePostfixQueue
@@ -32,7 +31,6 @@ def from_environment() -> FastAPI:
     settings = Settings.load()
     if not settings.postfix_queue_url:
         raise RuntimeError("POSTFIX_QUEUE_URL must point at postfix-queue-rpc")
-    push.start(settings)
     return create_app(Deps(
         settings=settings,
         mailu=MailuClient(settings.mailu_url, settings.mailu_token),

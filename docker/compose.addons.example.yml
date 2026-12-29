@@ -32,6 +32,16 @@ services:
       - /run/postfix-queue-rpc:/run/postfix-queue-rpc
       - /opt/mailu/secrets/mailu_api_token:/run/secrets/mailu_api_token:ro
       - /opt/mailu/secrets/postfix_queue_token:/run/secrets/postfix_queue_token:ro
+  alerter:
+    image: relayd:0.2.0
+    command: ["python", "-m", "relayd.alerter"]
+    restart: unless-stopped
+    environment:
+      RELAY_DB: /data/relay.db
+      POLICYD_CHECK: policyd:10040
+      ALERT_WEBHOOK: ""   # empty: alerts are recorded but not sent
+    volumes:
+      - relay-data:/data
   collector:
     image: relayd:0.2.0
     command: ["python", "-m", "relayd.collector"]
