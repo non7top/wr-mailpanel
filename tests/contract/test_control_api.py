@@ -1,6 +1,7 @@
 import json
 
 from relayd.common.settings import Settings
+from relayd.controld.mailu import MailuError
 
 PASSWORD = "correct-horse-battery"
 
@@ -36,9 +37,35 @@ def test_create_needs_a_registered_domain(env):
 def test_retry_after_partial_failure_resets_password_instead_of_failing(env):
     make_domain(env)
     env.mailu.users["a@x.test"] = {"email": "a@x.test"}
+    env.conn.execute("INSERT INTO pending_identities (login) VALUES ('a@x.test')")
     response = env.client.post("/api/v1/identities", json={"login": "a@x.test", "password": PASSWORD})
     assert response.json()["changed"] is True
     assert env.mailu.users["a@x.test"]["raw_password"] == PASSWORD
+
+
+def test_create_refuses_a_mailbox_it_did_not_make(env):
+    make_domain(env)
+    env.mailu.users["a@x.test"] = {"email": "a@x.test", "raw_password": "original"}
+    response = env.client.post("/api/v1/identities", json={"login": "a@x.test", "password": PASSWORD})
+    assert response.status_code == 409
+    assert env.mailu.users["a@x.test"]["raw_password"] == "original"
+    assert env.client.get("/api/v1/identities/a@x.test").status_code == 404
+
+
+def test_a_create_interrupted_after_mailu_can_be_retried(env):
+    make_domain(env)
+    real = env.app.state.deps.mailu.create_user
+
+    def lose_the_reply(*args):
+        real(*args)
+        raise MailuError(502, "gateway")
+
+    env.app.state.deps.mailu.create_user = lose_the_reply
+    body = {"login": "a@x.test", "password": PASSWORD}
+    assert env.client.post("/api/v1/identities", json=body).status_code == 502
+    env.app.state.deps.mailu.create_user = real
+    assert env.client.post("/api/v1/identities", json=body).json()["changed"] is True
+    assert env.conn.execute("SELECT count(*) FROM pending_identities").fetchone()[0] == 0
 
 
 def test_unknown_revoked_and_unprivileged_callers(env):
