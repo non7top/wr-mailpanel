@@ -22,18 +22,18 @@ Draft, 2026-10-22. One API for the inventory system and the operator panel; the 
 | Method and path | Permission | Purpose |
 |---|---|---|
 | `GET /identities`, `GET /identities/{login}` | `identities:read` | List or read identities |
-| `POST /identities` | `identities:write` | Create identity and its Mailu mailbox: `login`, `password`, `cap_per_hour`, `queue_limit`, `owner`, `notes` |
+| `POST /identities` | `identities:write` | Create identity and its Mailu mailbox: `login`, `password`, `cap_per_hour`, `queue_limit`, `owner`, `notes`. A mailbox that already exists and was not made here is refused with `409` |
 | `PATCH /identities/{login}` | `identities:write` | Change cap, queue limit, owner, notes |
 | `DELETE /identities/{login}?queued=release\|delete` | `identities:write` | Remove identity and mailbox; the caller says what happens to queued mail |
 | `PUT /identities/{login}/password` | `identities:write` | Set or reset the password; the old one stops working |
 | `GET /identities/{login}/status` | `identities:read` | Counts in the last hour and day against the cap, queue size against the limit, queued messages with age and last error, held count, effective state, last error (FR-014) |
-| `POST /identities/{login}/suspend`, `.../resume` | `identities:write` | Operator suspension with `reason`; recorded |
+| `POST /identities/{login}/suspend`, `.../resume?disposition=release\|delete` | `identities:write` | Operator suspension with `reason`; recorded. `resume` needs `disposition` when mail is held and no hold is active |
 | `PUT /identities/{login}/hold` | `holds:write` | Put on hold: `reason`, `indicator`, `indicator_value`. Repeat changes nothing (FR-023) |
-| `DELETE /identities/{login}/hold` | `holds:write` | Lift the hold; body `disposition`: `release` or `delete` for the held mail. Lifting with no hold returns `changed: false` |
+| `DELETE /identities/{login}/hold` | `holds:write` | Lift the hold; query `disposition`: `release` or `delete` for the held mail. Lifting with no hold returns `changed: false`. No call releases mail of a suspended identity (`409`) |
 | `GET /identities/{login}/held-messages` | `holds:read` | Held messages with score, reasons, recipients, size, age (FR-011) |
 | `POST /held-messages/{queue_id}/release`, `.../delete` | `holds:write` | Act on one held message |
 | `GET /mailboxes`, `POST /mailboxes`, `PATCH`, `DELETE`, `PUT .../password` | `mailboxes:read`, `mailboxes:write` | Non-sending mailboxes for webmail users |
-| `GET /domains`, `POST /domains`, `DELETE /domains/{domain}` | `domains:read`, `domains:write` | Sending domains; creation makes the DKIM key through Mailu |
+| `GET /domains`, `POST /domains`, `DELETE /domains/{domain}` | `domains:read`, `domains:write` | Sending domains; creation makes the DKIM key through Mailu. `DELETE` removes the domain from Mailu only if this API created it, otherwise it is only unregistered |
 | `GET /domains/{domain}/dns` | `domains:read` | Records to publish and each one's check against public DNS (FR-015) |
 | `GET /messages?login=&since=&status=` | `messages:read` | Delivery log: message records, no bodies (FR-017) |
 | `GET /alerts`, `POST /alerts/{id}/ack` | `alerts:read`, `alerts:write` | Open and acknowledged alerts |

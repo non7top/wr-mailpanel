@@ -47,6 +47,26 @@ def _get_or_404(conn: sqlite3.Connection, login: str) -> sqlite3.Row:
     return row
 
 
+def _create_mailbox(conn: sqlite3.Connection, d: Deps, login: str, body: IdentityIn) -> None:
+    """Never takes over a mailbox unless an earlier, unfinished create of ours may have made it."""
+    ours = conn.execute("SELECT 1 FROM pending_identities WHERE login = ?", (login,)).fetchone()
+    if d.mailu.get_user(login) is not None:
+        if not ours:
+            raise HTTPException(409, "a mailbox with this address already exists and is not managed here")
+        d.mailu.set_password(login, body.password)
+        return
+    conn.execute("INSERT OR IGNORE INTO pending_identities (login) VALUES (?)", (login,))
+    try:
+        created = d.mailu.create_user(login, body.password, body.owner)
+    except MailuError as error:
+        if error.status < 500:
+            conn.execute("DELETE FROM pending_identities WHERE login = ?", (login,))
+        raise
+    if not created:
+        conn.execute("DELETE FROM pending_identities WHERE login = ?", (login,))
+        raise HTTPException(409, "a mailbox with this address already exists and is not managed here")
+
+
 @router.get("/identities")
 def list_identities(conn=Depends(get_conn), _: Caller = Depends(require("identities:read"))):
     return [identity_json(r) for r in conn.execute("SELECT * FROM identities ORDER BY login")]
@@ -78,8 +98,7 @@ def create_identity(
     if conn.execute("SELECT 1 FROM sending_domains WHERE domain = ?", (domain,)).fetchone() is None:
         raise HTTPException(422, f"domain {domain} is not a registered sending domain")
     try:
-        if not d.mailu.create_user(login, body.password, body.owner):
-            d.mailu.set_password(login, body.password)
+        _create_mailbox(conn, d, login, body)
     except MailuError as error:
         audit.record(conn, who.name, "identity.create", "identity", login, "failed", {"mailu": error.message})
         raise HTTPException(502, f"mailu: {error.message}")
@@ -89,6 +108,7 @@ def create_identity(
         " VALUES (?, ?, ?, ?, ?, ?, ?)",
         (login, body.owner, body.notes, body.cap_per_hour, body.queue_limit, at, at),
     )
+    conn.execute("DELETE FROM pending_identities WHERE login = ?", (login,))
     audit.record(conn, who.name, "identity.create", "identity", login,
                  detail={"cap_per_hour": body.cap_per_hour, "queue_limit": body.queue_limit})
     return {"changed": True, **identity_json(identity_row(conn, login))}
@@ -147,6 +167,8 @@ def delete_identity(
     ids = queue_ids_for(d.queue, row["login"])
     if ids and queued is None:
         raise HTTPException(409, f"{len(ids)} messages are queued; pass queued=release or queued=delete")
+    if ids and queued == "release" and row["state"] == "suspended":
+        raise HTTPException(409, "identity is suspended; resume it or pass queued=delete")
     if ids:
         (d.queue.release if queued == "release" else d.queue.delete)(ids)
     try:
@@ -175,13 +197,28 @@ def suspend(login: str, body: SuspendIn, conn=Depends(get_conn), d: Deps = Depen
 
 
 @router.post("/identities/{login}/resume")
-def resume(login: str, body: SuspendIn, conn=Depends(get_conn),
+def resume(login: str, body: SuspendIn,
+           disposition: str | None = Query(default=None, pattern="^(release|delete)$"),
+           conn=Depends(get_conn), d: Deps = Depends(deps),
            who: Caller = Depends(require("identities:write"))):
     row = _get_or_404(conn, login)
-    if row["state"] == "active":
+    suspended = row["state"] == "suspended"
+    held = queue_ids_for(d.queue, row["login"], only="hold")
+    # Mail under an active hold is decided when that hold is lifted.
+    if conn.execute("SELECT 1 FROM holds WHERE login = ? AND lifted_at IS NULL", (row["login"],)).fetchone():
+        held = []
+    if suspended and held and disposition is None:
+        raise HTTPException(409, f"{len(held)} held messages; pass disposition=release or delete")
+    if disposition is None:
+        held = []
+    if not suspended and not held:
         return {"changed": False}
-    conn.execute("UPDATE identities SET state = 'active', updated_at = ? WHERE login = ?", (now(), row["login"]))
-    conn.execute("INSERT INTO suspensions (login, kind, actor, reason, created_at) VALUES (?, 'resume', ?, ?, ?)",
-                 (row["login"], who.name, body.reason, now()))
-    audit.record(conn, who.name, "identity.resume", "identity", row["login"], detail={"reason": body.reason})
-    return {"changed": True}
+    if held:
+        (d.queue.release if disposition == "release" else d.queue.delete)(held)
+    if suspended:
+        conn.execute("UPDATE identities SET state = 'active', updated_at = ? WHERE login = ?", (now(), row["login"]))
+        conn.execute("INSERT INTO suspensions (login, kind, actor, reason, created_at) VALUES (?, 'resume', ?, ?, ?)",
+                     (row["login"], who.name, body.reason, now()))
+    audit.record(conn, who.name, "identity.resume", "identity", row["login"],
+                 detail={"reason": body.reason, "disposition": disposition, "messages": len(held)})
+    return {"changed": True, "messages": len(held)}

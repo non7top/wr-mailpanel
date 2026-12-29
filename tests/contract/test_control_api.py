@@ -1,6 +1,7 @@
 import json
 
 from relayd.common.settings import Settings
+from relayd.controld.mailu import MailuError
 
 PASSWORD = "correct-horse-battery"
 
@@ -36,9 +37,35 @@ def test_create_needs_a_registered_domain(env):
 def test_retry_after_partial_failure_resets_password_instead_of_failing(env):
     make_domain(env)
     env.mailu.users["a@x.test"] = {"email": "a@x.test"}
+    env.conn.execute("INSERT INTO pending_identities (login) VALUES ('a@x.test')")
     response = env.client.post("/api/v1/identities", json={"login": "a@x.test", "password": PASSWORD})
     assert response.json()["changed"] is True
     assert env.mailu.users["a@x.test"]["raw_password"] == PASSWORD
+
+
+def test_create_refuses_a_mailbox_it_did_not_make(env):
+    make_domain(env)
+    env.mailu.users["a@x.test"] = {"email": "a@x.test", "raw_password": "original"}
+    response = env.client.post("/api/v1/identities", json={"login": "a@x.test", "password": PASSWORD})
+    assert response.status_code == 409
+    assert env.mailu.users["a@x.test"]["raw_password"] == "original"
+    assert env.client.get("/api/v1/identities/a@x.test").status_code == 404
+
+
+def test_a_create_interrupted_after_mailu_can_be_retried(env):
+    make_domain(env)
+    real = env.app.state.deps.mailu.create_user
+
+    def lose_the_reply(*args):
+        real(*args)
+        raise MailuError(502, "gateway")
+
+    env.app.state.deps.mailu.create_user = lose_the_reply
+    body = {"login": "a@x.test", "password": PASSWORD}
+    assert env.client.post("/api/v1/identities", json=body).status_code == 502
+    env.app.state.deps.mailu.create_user = real
+    assert env.client.post("/api/v1/identities", json=body).json()["changed"] is True
+    assert env.conn.execute("SELECT count(*) FROM pending_identities").fetchone()[0] == 0
 
 
 def test_unknown_revoked_and_unprivileged_callers(env):
@@ -120,9 +147,44 @@ def test_suspend_holds_queued_mail_and_resume_is_recorded(env):
     assert env.queue.entries[0]["queue_name"] == "hold"
     assert not env.client.post("/api/v1/identities/a@x.test/suspend", json={}).json()["changed"]
     assert env.client.get("/api/v1/identities/a@x.test/status").json()["state"] == "paused"
-    assert env.client.post("/api/v1/identities/a@x.test/resume", json={}).json()["changed"]
+    assert env.client.post("/api/v1/identities/a@x.test/resume", json={}).status_code == 409
+    resumed = env.client.post("/api/v1/identities/a@x.test/resume?disposition=release", json={})
+    assert resumed.json() == {"changed": True, "messages": 1}
+    assert env.queue.entries[0]["queue_name"] == "active"
     kinds = [r[0] for r in env.conn.execute("SELECT kind FROM suspensions ORDER BY id")]
     assert kinds == ["suspend", "resume"]
+
+
+def test_nothing_releases_mail_of_a_suspended_identity(env):
+    make_identity(env)
+    env.queue.add("Q1", "a@x.test")
+    env.client.put("/api/v1/identities/a@x.test/hold", json={})
+    env.client.post("/api/v1/identities/a@x.test/suspend", json={})
+    for method, path in (("DELETE", "/api/v1/identities/a@x.test/hold?disposition=release"),
+                         ("POST", "/api/v1/held-messages/Q1/release"),
+                         ("DELETE", "/api/v1/identities/a@x.test?queued=release")):
+        assert env.client.request(method, path).status_code == 409
+    assert env.queue.entries[0]["queue_name"] == "hold"
+    assert env.client.delete("/api/v1/identities/a@x.test/hold?disposition=delete").json()["changed"] is True
+    assert env.queue.entries == []
+
+
+def test_resume_leaves_mail_under_an_active_hold(env):
+    make_identity(env)
+    env.queue.add("Q1", "a@x.test")
+    env.client.put("/api/v1/identities/a@x.test/hold", json={})
+    env.client.post("/api/v1/identities/a@x.test/suspend", json={})
+    resumed = env.client.post("/api/v1/identities/a@x.test/resume?disposition=release", json={})
+    assert resumed.json() == {"changed": True, "messages": 0}
+    assert env.queue.entries[0]["queue_name"] == "hold"
+
+
+def test_resume_clears_mail_left_held_on_an_active_identity(env):
+    make_identity(env)
+    env.queue.add("Q1", "a@x.test", "hold")
+    assert env.client.post("/api/v1/identities/a@x.test/resume", json={}).json()["changed"] is False
+    resumed = env.client.post("/api/v1/identities/a@x.test/resume?disposition=delete", json={})
+    assert resumed.json() == {"changed": True, "messages": 1} and env.queue.entries == []
 
 
 def test_status_reports_counts_and_last_error(env):
@@ -198,6 +260,16 @@ def test_delete_domain_removes_it_from_mailu_and_refuses_while_identities_use_it
     done = env.client.delete("/api/v1/domains/x.test")
     assert done.json()["changed"] is True and "x.test" not in env.mailu.domains
     assert env.client.delete("/api/v1/domains/x.test").json()["changed"] is False
+
+
+def test_delete_domain_leaves_domains_it_did_not_create(env):
+    env.mailu.domains["primary.test"] = []
+    assert env.client.delete("/api/v1/domains/primary.test").json() == {"changed": False}
+    assert "primary.test" in env.mailu.domains
+    make_domain(env, "primary.test")
+    assert env.client.delete("/api/v1/domains/primary.test").json() == {"changed": True}
+    assert "primary.test" in env.mailu.domains
+    assert env.client.get("/api/v1/domains").json() == []
 
 
 def insert_record(env, qid, received_at, **extra):

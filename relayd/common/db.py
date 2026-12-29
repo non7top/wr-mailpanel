@@ -128,6 +128,9 @@ SCHEMA = [
         UPDATE message_records SET seq = (SELECT value FROM message_seq) WHERE queue_id = NEW.queue_id;
     END;
     """,
+    """
+    CREATE TABLE pending_identities (login TEXT PRIMARY KEY);
+    """,
 ]
 
 

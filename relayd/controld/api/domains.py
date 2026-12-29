@@ -38,6 +38,9 @@ def create_domain(body: DomainIn, conn=Depends(get_conn), d: Deps = Depends(deps
         raise HTTPException(502, f"mailu: {error.message}")
     if not known:
         conn.execute("INSERT INTO sending_domains (domain) VALUES (?)", (domain,))
+    # Only a domain marked here may later be deleted from Mailu.
+    if created:
+        conn.execute("UPDATE sending_domains SET mailu_ref = 'created' WHERE domain = ?", (domain,))
     changed = created or not known
     if changed:
         audit.record(conn, who.name, "domain.create", "domain", domain)
@@ -50,16 +53,19 @@ def delete_domain(domain: str, conn=Depends(get_conn), d: Deps = Depends(deps),
     domain = domain.lower()
     if conn.execute("SELECT 1 FROM identities WHERE login LIKE ?", (f"%@{domain}",)).fetchone():
         raise HTTPException(409, "identities still use this domain")
+    row = conn.execute("SELECT mailu_ref FROM sending_domains WHERE domain = ?", (domain,)).fetchone()
+    if row is None:
+        return {"changed": False}
+    owned = row["mailu_ref"] == "created"
     try:
-        in_mailu = d.mailu.delete_domain(domain)
+        if owned:
+            d.mailu.delete_domain(domain)
     except MailuError as error:
         audit.record(conn, who.name, "domain.delete", "domain", domain, "failed", {"mailu": error.message})
         raise HTTPException(502, f"mailu: {error.message}")
-    cursor = conn.execute("DELETE FROM sending_domains WHERE domain = ?", (domain,))
-    changed = bool(cursor.rowcount) or in_mailu
-    if changed:
-        audit.record(conn, who.name, "domain.delete", "domain", domain)
-    return {"changed": changed}
+    conn.execute("DELETE FROM sending_domains WHERE domain = ?", (domain,))
+    audit.record(conn, who.name, "domain.delete", "domain", domain, detail={"mailu_deleted": owned})
+    return {"changed": True}
 
 
 @router.get("/domains/{domain}/dns")
