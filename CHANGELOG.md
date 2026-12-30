@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/non7top/wr-mailpanel/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* take the Docker socket away from the collector (log proxy or journald)
+
+### Features
+
+* take the Docker socket away from the collector (log proxy or journald) ([d8fce7b](https://github.com/non7top/wr-mailpanel/commit/d8fce7b40a7c6485b2efb60e5f7fd124d3f23c39))
+
 ## [0.3.0](https://github.com/non7top/wr-mailpanel/compare/v0.2.0...v0.3.0) (2026-12-30)
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "relayd"
-version = "0.3.0"
+version = "0.4.0"
 description = "Policy daemon, control API and collector for the outgoing mail relay"
 readme = "README.md"
 license = { file = "LICENSE" }
