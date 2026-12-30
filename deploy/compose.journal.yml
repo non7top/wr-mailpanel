@@ -1,0 +1,18 @@
+# Journal mode: no Docker socket for log reading. Add as a further -f file.
+services:
+  docker-logs:
+    profiles: ["unused"]
+  collector:
+    environment:
+      COLLECTOR_CONTAINERS: ""
+      JOURNAL_MATCH: "CONTAINER_NAME=mailu-smtp-1 CONTAINER_NAME=mailu-antispam-1"
+    group_add: ["${JOURNAL_GID:?gid of systemd-journal on the node}"]
+    volumes:
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+  smtp:
+    logging:
+      driver: journald
+  antispam:
+    logging:
+      driver: journald

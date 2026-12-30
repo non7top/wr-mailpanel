@@ -68,6 +68,7 @@ services:
         FROM relayd:0.3.0
         # x-release-please-end
         USER root
+        RUN apt-get update && apt-get install -y --no-install-recommends docker-cli && rm -rf /var/lib/apt/lists/*
         RUN pip install https://github.com/non7top/postfix-queue-rpc/archive/0fc8b935ad80796e41674c7a8a4832448f455667.tar.gz && mkdir -m 1777 /run/pqrpc
         USER 10001:10001
     command: ["postfix-queue-rpc", "--unix-socket", "/run/pqrpc/rpc.sock"]
@@ -97,10 +98,19 @@ services:
     environment:
       RELAY_DB: /data/relay.db
       COLLECTOR_CONTAINERS: "mailscratch-smtp-1 mailscratch-antispam-1"
-    group_add: ["${DOCKER_GID_HOST:-999}"]
+      DOCKER_LOGS_URL: http://docker-logs:8080
     volumes:
       - relay-data:/data
+    networks: [docker-logs]
+  docker-logs:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    environment:
+      LOG_CONTAINERS: "mailscratch-smtp-1|mailscratch-antispam-1"
+    group_add: ["${DOCKER_GID_HOST:-999}"]
+    volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ../../deploy/docker-logs.conf.template:/etc/nginx/templates/default.conf.template:ro
+    networks: [docker-logs]
   mailpit:
     image: axllent/mailpit:latest
     ports:
@@ -110,6 +120,8 @@ networks:
     ipam:
       config:
         - subnet: 192.168.204.0/24
+  docker-logs:
+    internal: true
 volumes:
   relay-data:
   queue-rpc:
