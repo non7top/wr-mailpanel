@@ -19,7 +19,7 @@ The full API contract is `docs/control-api.md` in this repository.
 
 ## Typical client workflow
 
-1. Per site: `POST /domains` once per sending domain (creates the domain and its DKIM key; the records to publish come from `GET /domains/{domain}/dns`), then `POST /identities` with `login` (the fixed From address), `password`, optional `cap_per_hour`, `queue_limit`, `owner`, `notes`. Change a cap with `PATCH /identities/{login}`; reset a password with `PUT /identities/{login}/password`; remove with `DELETE /identities/{login}?queued=release|delete` (required when mail is queued).
+1. Per site: `POST /domains` once per sending domain (creates the domain and its DKIM key; the records to publish come from `GET /domains/{domain}/dns`), then `POST /identities` with `login` (the fixed From address), `password`, optional `cap_per_hour`, `queue_limit`, `owner`, `notes`, `display_name`. Change a cap with `PATCH /identities/{login}`; reset a password with `PUT /identities/{login}/password`; remove with `DELETE /identities/{login}?queued=release|delete` (required when mail is queued).
 2. Per site status: `GET /overview` (all identities in one call) and `GET /identities/{login}/status`.
 3. Holds: `PUT /identities/{login}/hold` with `reason`, `indicator`, `indicator_value`; `DELETE /identities/{login}/hold?disposition=release|delete`; list with `GET /identities/{login}/held-messages`. A hold affects only that login and is recorded with caller, reason and indicator.
 4. Statistics: `GET /messages?login=&since=&status=` and `GET /messages/feed?after_seq=&epoch=` return the delivery log (no bodies, recipient domains only); `GET /alerts`, `GET /history`, and `GET /stats` expose events and bucketed counts.

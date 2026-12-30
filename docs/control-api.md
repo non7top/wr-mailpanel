@@ -22,7 +22,7 @@ Draft, 2026-10-22. One API for the inventory system and the operator panel; the 
 | Method and path | Permission | Purpose |
 |---|---|---|
 | `GET /identities`, `GET /identities/{login}` | `identities:read` | List or read identities |
-| `POST /identities` | `identities:write` | Create identity and its Mailu mailbox: `login`, `password`, `cap_per_hour`, `queue_limit`, `owner`, `notes`. A mailbox that already exists and was not made here is refused with `409` |
+| `POST /identities` | `identities:write` | Create identity and its Mailu mailbox: `login`, `password`, `cap_per_hour`, `queue_limit`, `owner`, `notes`, optional `display_name` (the Mailu displayed name, set only on create and not stored by the relay). A mailbox that already exists and was not made here is refused with `409` |
 | `PATCH /identities/{login}` | `identities:write` | Change cap, queue limit, owner, notes |
 | `DELETE /identities/{login}?queued=release\|delete` | `identities:write` | Remove identity and mailbox; the caller says what happens to queued mail |
 | `PUT /identities/{login}/password` | `identities:write` | Set or reset the password; the old one stops working |

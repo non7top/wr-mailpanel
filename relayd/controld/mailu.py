@@ -39,7 +39,7 @@ class MailuClient:
                 return None
             raise
 
-    def create_user(self, email: str, password: str, comment: str = "") -> bool:
+    def create_user(self, email: str, password: str, comment: str = "", display_name: str = "") -> bool:
         """Returns True when created, False when the user already existed."""
         body = {
             "email": email,
@@ -48,6 +48,8 @@ class MailuClient:
             "enabled": True,
             "allow_spoofing": False,
         }
+        if display_name:
+            body["displayed_name"] = display_name
         try:
             self._call("POST", "/user", json=body)
             return True
@@ -56,8 +58,11 @@ class MailuClient:
                 return False
             raise
 
-    def set_password(self, email: str, password: str) -> None:
-        self._call("PATCH", f"/user/{email}", json={"raw_password": password})
+    def set_password(self, email: str, password: str, display_name: str = "") -> None:
+        body = {"raw_password": password}
+        if display_name:
+            body["displayed_name"] = display_name
+        self._call("PATCH", f"/user/{email}", json=body)
 
     def set_comment(self, email: str, comment: str) -> None:
         self._call("PATCH", f"/user/{email}", json={"comment": comment})
