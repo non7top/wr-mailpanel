@@ -2,7 +2,7 @@
 # Join the Mailu network, share /data (SQLite), and read the journal for the collector.
 services:
   policyd:
-    image: relayd:0.3.0 # x-release-please-version
+    image: relayd:0.4.0 # x-release-please-version
     command: ["python", "-m", "relayd.policyd"]
     restart: unless-stopped
     environment:
@@ -13,7 +13,7 @@ services:
       - relay-data:/data
     networks: [default]
   controld:
-    image: relayd:0.3.0 # x-release-please-version
+    image: relayd:0.4.0 # x-release-please-version
     command: ["python", "-m", "relayd.controld"]
     restart: unless-stopped
     environment:
@@ -33,7 +33,7 @@ services:
       - /opt/mailu/secrets/mailu_api_token:/run/secrets/mailu_api_token:ro
       - /opt/mailu/secrets/postfix_queue_token:/run/secrets/postfix_queue_token:ro
   alerter:
-    image: relayd:0.3.0 # x-release-please-version
+    image: relayd:0.4.0 # x-release-please-version
     command: ["python", "-m", "relayd.alerter"]
     restart: unless-stopped
     environment:
@@ -43,7 +43,7 @@ services:
     volumes:
       - relay-data:/data
   collector:
-    image: relayd:0.3.0 # x-release-please-version
+    image: relayd:0.4.0 # x-release-please-version
     command: ["python", "-m", "relayd.collector"]
     restart: unless-stopped
     environment:
