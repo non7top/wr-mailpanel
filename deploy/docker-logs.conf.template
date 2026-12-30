@@ -1,0 +1,16 @@
+# The only Docker API the collector may reach: the logs of the containers in LOG_CONTAINERS.
+upstream docker { server unix:/var/run/docker.sock; }
+server {
+    listen 8080;
+    access_log off;
+    location ~ ^/containers/(${LOG_CONTAINERS})/logs$ {
+        limit_except GET { deny all; }
+        # built from the matched name, so the client's raw path never reaches Docker
+        proxy_pass http://docker/containers/$1/logs$is_args$args;
+        proxy_set_header Host docker;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_read_timeout 1d;
+    }
+    location / { return 403; }
+}

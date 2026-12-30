@@ -46,12 +46,25 @@ services:
     image: relayd:0.3.0 # x-release-please-version
     command: ["python", "-m", "relayd.collector"]
     restart: unless-stopped
-    group_add: ["<docker gid on the node>"]
     environment:
       RELAY_DB: /data/relay.db
       COLLECTOR_CONTAINERS: "mailu-smtp-1 mailu-antispam-1"
+      DOCKER_LOGS_URL: http://docker-logs:8080
     volumes:
       - relay-data:/data
+    networks: [docker-logs]
+  docker-logs:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    restart: unless-stopped
+    environment:
+      LOG_CONTAINERS: "mailu-smtp-1|mailu-antispam-1"
+    group_add: ["<docker gid on the node>"]
+    volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/mailu/addons/docker-logs.conf.template:/etc/nginx/templates/default.conf.template:ro
+    networks: [docker-logs]
 volumes:
   relay-data:
+networks:
+  docker-logs:
+    internal: true
