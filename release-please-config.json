@@ -12,6 +12,11 @@
         { "type": "perf", "section": "Performance Improvements" },
         { "type": "revert", "section": "Reverts" },
         { "type": "deps", "section": "Dependencies" }
+      ],
+      "extra-files": [
+        { "type": "generic", "path": "deploy/compose.addons.yml" },
+        { "type": "generic", "path": "docker/compose.addons.example.yml" },
+        { "type": "generic", "path": "docker/scratch/compose.yml" }
       ]
     }
   }
