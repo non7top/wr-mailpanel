@@ -2,7 +2,7 @@
 # the same compose project by mailu-stack). Image tarball: /opt/mailu/addons/images/.
 services:
   policyd:
-    image: relayd:0.2.0
+    image: relayd:0.2.0 # x-release-please-version
     command: ["python", "-m", "relayd.policyd"]
     restart: unless-stopped
     environment:
@@ -10,7 +10,7 @@ services:
     volumes:
       - relay-data:/data
   controld:
-    image: relayd:0.2.0
+    image: relayd:0.2.0 # x-release-please-version
     command: ["python", "-m", "relayd.controld"]
     restart: unless-stopped
     # MAILU_API_TOKEN, POSTFIX_QUEUE_TOKEN, RELAY_IP, and RELAY_HOSTNAME live in the env_file (or RELAY_CONFIG).
@@ -27,7 +27,7 @@ services:
       # served by deploy/postfix-queue-rpc.service on the node
       - /run/postfix-queue-rpc:/run/postfix-queue-rpc
   alerter:
-    image: relayd:0.2.0
+    image: relayd:0.2.0 # x-release-please-version
     command: ["python", "-m", "relayd.alerter"]
     restart: unless-stopped
     # ALERT_WEBHOOK lives here; the file must exist, it may be empty.
@@ -38,7 +38,7 @@ services:
     volumes:
       - relay-data:/data
   collector:
-    image: relayd:0.2.0
+    image: relayd:0.2.0 # x-release-please-version
     command: ["python", "-m", "relayd.collector"]
     restart: unless-stopped
     group_add: ["985"]
