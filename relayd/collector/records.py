@@ -1,7 +1,7 @@
 import hashlib
 import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 SYSLOG_TS = re.compile(r"^(?P<mon>[A-Z][a-z]{2})\s+(?P<day>\d+)\s+(?P<time>\d\d:\d\d:\d\d)\s")
 ISO_TS = re.compile(r"^(?P<ts>\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)?)\s")
@@ -33,10 +33,10 @@ def line_time(line: str, fallback: float) -> float:
             parsed = datetime.fromisoformat(text)
         except ValueError:
             return fallback
-        return (parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)).timestamp()
+        return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).timestamp()
     sys_ts = SYSLOG_TS.match(line)
     if sys_ts:
-        year = datetime.fromtimestamp(fallback, timezone.utc).year
+        year = datetime.fromtimestamp(fallback, UTC).year
         stamp = f"{year}-{MONTHS[sys_ts['mon']]:02d}-{int(sys_ts['day']):02d}T{sys_ts['time']}+00:00"
         return datetime.fromisoformat(stamp).timestamp()
     return fallback
@@ -76,7 +76,7 @@ class Collector:
             return
         if proc == "smtpd":
             self._smtpd(qid, rest, ts)
-        elif proc == "cleanup" and (rest.startswith("milter-reject:") or rest.startswith("reject:")):
+        elif proc == "cleanup" and (rest.startswith(("milter-reject:", "reject:"))):
             self._reject(qid, rest, ts)
         elif proc == "cleanup" and rest.startswith("message-id="):
             self._ensure(qid, ts)

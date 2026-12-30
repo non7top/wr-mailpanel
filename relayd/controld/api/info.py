@@ -17,7 +17,7 @@ def status(login: str, conn=Depends(get_conn), d: Deps = Depends(deps),
         raise HTTPException(404, "no such identity")
     at = now()
     login = row["login"]
-    scalar = lambda sql, *args: conn.execute(sql, args).fetchone()[0]  # noqa: E731
+    scalar = lambda sql, *args: conn.execute(sql, args).fetchone()[0]
     hold = conn.execute("SELECT id, source, reason, created_at FROM holds"
                         " WHERE login = ? AND lifted_at IS NULL", (login,)).fetchone()
     last_error = conn.execute(

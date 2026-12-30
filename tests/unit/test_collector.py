@@ -131,15 +131,15 @@ def test_noqueue_reject_of_one_of_our_logins_is_recorded_once(conn):
 
 
 def test_noqueue_reject_of_unrelated_inbound_junk_is_not_recorded(conn):
-    run(conn, ["Oct 22 10:00:00 mx postfix/smtpd[1]: NOQUEUE: reject: RCPT from unknown[1.2.3.4]: 554 5.7.1 "
-               "<u@ours.test>: Relay access denied; from=<spam@junk.test> to=<u@ours.test> proto=ESMTP helo=<h>"])
+    run(conn, [("Oct 22 10:00:00 mx postfix/smtpd[1]: NOQUEUE: reject: RCPT from unknown[1.2.3.4]: 554 5.7.1 "
+               "<u@ours.test>: Relay access denied; from=<spam@junk.test> to=<u@ours.test> proto=ESMTP helo=<h>")])
     assert conn.execute("SELECT count(*) FROM message_records").fetchone()[0] == 0
 
 
 def test_noqueue_reject_by_envelope_sender_equal_to_a_login(conn):
     conn.execute("INSERT INTO identities (login, created_at, updated_at) VALUES ('a@x.test', 0, 0)")
-    run(conn, ["Oct 22 10:00:00 mx postfix/smtpd[1]: NOQUEUE: reject: RCPT from unknown[1.2.3.4]: 450 4.7.1 "
-               "<r@example.net>: Recipient address rejected: slow down; from=<a@x.test> to=<r@example.net> proto=ESMTP"])
+    run(conn, [("Oct 22 10:00:00 mx postfix/smtpd[1]: NOQUEUE: reject: RCPT from unknown[1.2.3.4]: 450 4.7.1 "
+               "<r@example.net>: Recipient address rejected: slow down; from=<a@x.test> to=<r@example.net> proto=ESMTP")])
     assert conn.execute("SELECT login, last_dsn FROM message_records").fetchone()[:] == ("a@x.test", "4.7.1")
 
 
@@ -147,8 +147,8 @@ def test_scanner_reject_keeps_reply_and_sender(conn):
     qid = "DDDD11112222"
     run(conn, [
         f"Oct 22 10:00:00 mx postfix/smtpd[1]: {qid}: client=unknown[10.0.0.5], sasl_method=PLAIN, sasl_username=a@x.test",
-        f"Oct 22 10:00:01 mx postfix/cleanup[3]: {qid}: milter-reject: END-OF-MESSAGE from unknown[10.0.0.5]: "
-        "5.7.1 From header does not match login; from=<a@x.test> to=<r@example.net> proto=ESMTP",
+        (f"Oct 22 10:00:01 mx postfix/cleanup[3]: {qid}: milter-reject: END-OF-MESSAGE from unknown[10.0.0.5]: "
+        "5.7.1 From header does not match login; from=<a@x.test> to=<r@example.net> proto=ESMTP"),
     ])
     r = record(conn, qid)
     assert (r["status"], r["last_dsn"], r["sender"]) == ("rejected", "5.7.1", "a@x.test")
@@ -159,8 +159,8 @@ def test_end_of_message_reject_with_a_queue_id_is_recorded(conn):
     qid = "EEEE11112222"
     run(conn, [
         f"Oct 22 10:00:00 mx postfix/smtpd[1]: {qid}: client=unknown[10.0.0.5], sasl_method=PLAIN, sasl_username=a@x.test",
-        f"Oct 22 10:00:01 mx postfix/smtpd[1]: {qid}: reject: END-OF-MESSAGE from unknown[10.0.0.5]: 451 4.3.0 "
-        "policy service down; from=<a@x.test> to=<r@example.net> proto=ESMTP helo=<h>",
+        (f"Oct 22 10:00:01 mx postfix/smtpd[1]: {qid}: reject: END-OF-MESSAGE from unknown[10.0.0.5]: 451 4.3.0 "
+        "policy service down; from=<a@x.test> to=<r@example.net> proto=ESMTP helo=<h>"),
     ])
     r = record(conn, qid)
     assert (r["status"], r["last_dsn"], r["last_reply"]) == ("rejected", "4.3.0", "policy service down")
