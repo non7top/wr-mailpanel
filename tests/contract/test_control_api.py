@@ -24,6 +24,13 @@ def test_create_identity_is_idempotent(env):
     assert len(env.mailu.users) == 1
 
 
+def test_create_sends_the_display_name_to_mailu_only_when_given(env):
+    make_identity(env, display_name="Jane Example")
+    make_identity(env, login="b@x.test")
+    assert env.mailu.users["a@x.test"]["displayed_name"] == "Jane Example"
+    assert "displayed_name" not in env.mailu.users["b@x.test"]
+
+
 def test_create_with_different_values_conflicts(env):
     make_identity(env)
     other = make_identity(env, cap_per_hour=10)
@@ -39,9 +46,11 @@ def test_retry_after_partial_failure_resets_password_instead_of_failing(env):
     make_domain(env)
     env.mailu.users["a@x.test"] = {"email": "a@x.test"}
     env.conn.execute("INSERT INTO pending_identities (login) VALUES ('a@x.test')")
-    response = env.client.post("/api/v1/identities", json={"login": "a@x.test", "password": PASSWORD})
+    response = env.client.post("/api/v1/identities",
+                               json={"login": "a@x.test", "password": PASSWORD, "display_name": "Jane Example"})
     assert response.json()["changed"] is True
     assert env.mailu.users["a@x.test"]["raw_password"] == PASSWORD
+    assert env.mailu.users["a@x.test"]["displayed_name"] == "Jane Example"
 
 
 def test_create_refuses_a_mailbox_it_did_not_make(env):

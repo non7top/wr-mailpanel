@@ -29,6 +29,7 @@ class IdentityIn(BaseModel):
     queue_limit: int = Field(default=1000, ge=1)
     owner: str = ""
     notes: str = ""
+    display_name: str = Field(default="", max_length=160)
 
 
 class IdentityPatch(BaseModel):
@@ -59,11 +60,11 @@ def _create_mailbox(conn: sqlite3.Connection, d: Deps, login: str, body: Identit
     if d.mailu.get_user(login) is not None:
         if not ours:
             raise HTTPException(409, "a mailbox with this address already exists and is not managed here")
-        d.mailu.set_password(login, body.password)
+        d.mailu.set_password(login, body.password, body.display_name)
         return
     conn.execute("INSERT OR IGNORE INTO pending_identities (login) VALUES (?)", (login,))
     try:
-        created = d.mailu.create_user(login, body.password, body.owner)
+        created = d.mailu.create_user(login, body.password, body.owner, body.display_name)
     except MailuError as error:
         if error.status < 500:
             conn.execute("DELETE FROM pending_identities WHERE login = ?", (login,))
