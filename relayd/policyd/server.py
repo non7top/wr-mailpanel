@@ -48,4 +48,4 @@ def main() -> None:
     asyncio.run(serve(Settings.load()))
 
 
-__all__ = ["DUNNO", "handle", "serve", "main"]
+__all__ = ["DUNNO", "handle", "main", "serve"]

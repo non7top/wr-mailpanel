@@ -1,7 +1,7 @@
 import httpx
 
-from relayd.common import db
 from relayd.alerter.push import push_pending, watch_policyd
+from relayd.common import db
 
 
 def make(tmp_path):

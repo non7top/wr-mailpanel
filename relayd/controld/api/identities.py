@@ -7,7 +7,13 @@ from pydantic import BaseModel, Field
 from relayd.common import audit
 from relayd.common.db import now
 from relayd.controld.api.deps import (
-    Caller, Deps, deps, get_conn, identity_json, identity_row, require,
+    Caller,
+    Deps,
+    deps,
+    get_conn,
+    identity_json,
+    identity_row,
+    require,
 )
 from relayd.controld.controller.queue import queue_ids_for
 from relayd.controld.mailu import MailuError
