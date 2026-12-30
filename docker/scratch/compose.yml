@@ -55,7 +55,7 @@ services:
       - filter:/var/lib/rspamd
     depends_on: [front, redis, resolver]
   policyd:
-    image: relayd:0.2.0 # x-release-please-version
+    image: relayd:0.3.0 # x-release-please-version
     command: ["python", "-m", "relayd.policyd"]
     volumes:
       - relay-data:/data
@@ -65,7 +65,7 @@ services:
       context: .
       dockerfile_inline: |
         # x-release-please-start-version
-        FROM relayd:0.2.0
+        FROM relayd:0.3.0
         # x-release-please-end
         USER root
         RUN pip install https://github.com/non7top/postfix-queue-rpc/archive/0fc8b935ad80796e41674c7a8a4832448f455667.tar.gz && mkdir -m 1777 /run/pqrpc
@@ -78,7 +78,7 @@ services:
       - queue-rpc:/run/pqrpc
       - /var/run/docker.sock:/var/run/docker.sock
   controld:
-    image: relayd:0.2.0 # x-release-please-version
+    image: relayd:0.3.0 # x-release-please-version
     command: ["python", "-m", "relayd.controld"]
     env_file: relay.env
     ports:
@@ -87,12 +87,12 @@ services:
       - relay-data:/data
       - queue-rpc:/run/pqrpc
   alerter:
-    image: relayd:0.2.0 # x-release-please-version
+    image: relayd:0.3.0 # x-release-please-version
     command: ["python", "-m", "relayd.alerter"]
     volumes:
       - relay-data:/data
   collector:
-    image: relayd:0.2.0 # x-release-please-version
+    image: relayd:0.3.0 # x-release-please-version
     command: ["python", "-m", "relayd.collector"]
     environment:
       RELAY_DB: /data/relay.db
